@@ -7,6 +7,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceHolder
+import com.example.gyrowallpaper.TiltTracker
 
 /**
  * 欄間「昇り龍」ライブ壁紙（木彫りの透かし彫りを視差遮蔽マッピングで立体表示）。
