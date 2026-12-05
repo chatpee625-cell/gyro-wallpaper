@@ -3,4 +3,6 @@
     <string name="app_name">Gyro Wallpaper</string>
     <string name="wallpaper_name">Gyro Parallax</string>
     <string name="wallpaper_description">傾きに合わせて3層の視差が動くライブ壁紙</string>
+    <string name="koi_wallpaper_name">Gyro 錦鯉の池</string>
+    <string name="koi_wallpaper_description">錦鯉が泳ぐ池。傾けると水底・鯉・水面の映り込みが立体的にずれ、タップすると波紋が広がって鯉が寄ってきます</string>
 </resources>

@@ -31,17 +31,18 @@ class TiltTracker(private val sensorManager: SensorManager) : SensorEventListene
 
     private val gravitySensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
 
-    private var rawX = 0f
-    private var rawY = 0f
-    private var baseX = 0f
-    private var baseY = 0f
-    private var hasSample = false
-    private var needsBaselineReset = true
+    // センサーはメインスレッド、update() は描画スレッド(GL)から呼ばれることがあるので volatile
+    @Volatile private var rawX = 0f
+    @Volatile private var rawY = 0f
+    @Volatile private var baseX = 0f
+    @Volatile private var baseY = 0f
+    @Volatile private var hasSample = false
+    @Volatile private var needsBaselineReset = true
 
     /** 現在のオフセット（-1..1）。x: 右に傾けると正、y: 手前に傾けると正。 */
-    var offsetX = 0f
+    @Volatile var offsetX = 0f
         private set
-    var offsetY = 0f
+    @Volatile var offsetY = 0f
         private set
 
     val isAvailable: Boolean get() = gravitySensor != null
