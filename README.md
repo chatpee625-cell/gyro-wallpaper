@@ -100,7 +100,7 @@ Android に依存しない部分（`Mat4` / `PondMeshes` / `PondShaders` / `Pond
 | `TeardownShaders.kt` | 上の描画のすべて（POM・光・艶・ガラス・内枠） |
 | `TeardownScene.kt` | 調整値：`MAX_EYE_SHIFT`、`GLASS_GAP`（ガラスと部品のすき間）、`RELIEF_DEPTH`、`GRADE`（彩度・露出 など）、点光源、ガラスの映り込み |
 | `TeardownRenderer.kt` | assets の 2 枚をテクスチャにして描く |
-| `TeardownWallpaperService.kt` | 表示開始時の姿勢を基準に ±20° で頭打ち。非表示中はセンサーも描画も止める |
+| `TeardownWallpaperService.kt` | 表示開始時の姿勢を基準に ±30° で頭打ち。非表示中はセンサーも描画も止める |
 
 ## 仕組み（Gyro Parallax）
 

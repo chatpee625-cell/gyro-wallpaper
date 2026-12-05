@@ -10,7 +10,7 @@ import kotlin.math.max
 internal object TeardownScene {
     /** 目の高さ（遠近の強さ）と、最大に傾けたときの目の横移動量 */
     const val EYE_HEIGHT = 190f
-    const val MAX_EYE_SHIFT = 120f   // 見込み角 約 32°（atan(120/190)）
+    const val MAX_EYE_SHIFT = 175f   // 見込み角 約 43°（atan(175/190)）。20° までの動きは従来と同じで、30° まで動き続ける
 
     /** ガラスから部品のいちばん手前までのすき間と、部品の高低差（いちばん奥の溝まで） */
     const val GLASS_GAP = 1.0f
@@ -35,14 +35,14 @@ internal object TeardownScene {
     /** ニュートラル〜やや寒色の白 */
     private val LIGHT_COLOR = floatArrayOf(0.93f, 0.97f, 1.04f)
     private val lightBase = floatArrayOf(-22f, 70f, 150f)
-    private const val LIGHT_SWING = 75f
+    private const val LIGHT_SWING = 110f
 
     /** ガラスの映り込み：帯の位置（画面幅単位、斜め方向）、幅、強さ、2 本目までの距離、傾きでの移動量 */
     private const val GLASS_BASE = 0.10f
     private const val GLASS_WIDTH = 0.16f
     private const val GLASS_STRENGTH = 0.065f
     private const val GLASS_SECOND = 0.42f
-    private const val GLASS_SWING = 0.55f
+    private const val GLASS_SWING = 0.80f
 
     /**
      * @param aspect 画面の高さ / 幅

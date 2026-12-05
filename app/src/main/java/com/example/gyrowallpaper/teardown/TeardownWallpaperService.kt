@@ -21,9 +21,9 @@ class TeardownWallpaperService : WallpaperService() {
     inner class TeardownEngine : Engine(), Choreographer.FrameCallback {
 
         private val tilt = TiltTracker(getSystemService(SENSOR_SERVICE) as SensorManager).apply {
-            // 表示開始時の姿勢を (0, 0) とし、±20° で頭打ち（sin 20° ≒ 0.34）。値はなめらかに補間する
+            // 表示開始時の姿勢を (0, 0) とし、±30° で頭打ち（sin 30° = 0.5）。値はなめらかに補間する
             recenterSeconds = 6.0f
-            fullTilt = 0.34f
+            fullTilt = 0.50f
             smoothingSeconds = 0.08f
         }
         private val renderer = TeardownRenderer(assets, tilt)
