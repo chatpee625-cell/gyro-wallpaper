@@ -5,4 +5,6 @@
     <string name="wallpaper_description">傾きに合わせて3層の視差が動くライブ壁紙</string>
     <string name="koi_wallpaper_name">Gyro 錦鯉の池</string>
     <string name="koi_wallpaper_description">紅白と山吹黄金がゆっくり泳ぐ蓮池。傾けると窓から覗き込むように視点が回り込み、鯉の横姿や蓮の花が立体的に見えます</string>
+    <string name="ranma_wallpaper_name">Gyro 欄間 昇り龍</string>
+    <string name="ranma_wallpaper_description">欅の一枚板に彫られた透かし彫りの龍と瑞雲。傾けると彫りの奥行きと陰影が動き、透かしの向こうに障子の組子がのぞきます</string>
 </resources>
