@@ -29,7 +29,13 @@ internal class RanmaRenderer(private val tilt: TiltTracker) : GLSurfaceView.Rend
     private var drawnTx = Float.NaN
     private var drawnTy = Float.NaN
     private val quad = GlUtil.floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
+    @Volatile private var clockReset = true
 
+    /** 表示再開時：経過時間をリセットし、しばらく 60fps で描く */
+    fun resetClock() {
+        clockReset = true
+        lastMotionNanos = System.nanoTime()
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = GlUtil.program("ranma", RanmaShaders.VS, RanmaShaders.FS)
@@ -55,6 +61,7 @@ internal class RanmaRenderer(private val tilt: TiltTracker) : GLSurfaceView.Rend
 
     override fun onDrawFrame(gl: GL10?) {
         val now = System.nanoTime()
+        if (clockReset) { lastNanos = 0L; clockReset = false }
         val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
         lastNanos = now
         tilt.update(dt)
