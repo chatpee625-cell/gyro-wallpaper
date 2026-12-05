@@ -23,7 +23,7 @@ internal object RanmaScene {
     const val FRAME_RECESS = 3.0f
 
     /** 写真を額縁の窓いっぱいに置いたうえでの拡大率（写真の縁を額縁の下に隠す） */
-    const val IMAGE_ZOOM = 1.03f
+    const val IMAGE_ZOOM = 1.06f
 
     /** 傾きに連動する光の効き（0 = 写真の陰影のまま、1 = しっかり動く） */
     const val RELIGHT = 0.7f
