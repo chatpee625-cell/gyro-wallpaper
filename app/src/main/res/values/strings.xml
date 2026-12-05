@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gyro Wallpaper</string>
+    <string name="wallpaper_name">Gyro Parallax</string>
+    <string name="wallpaper_description">傾きに合わせて3層の視差が動くライブ壁紙</string>
+</resources>
