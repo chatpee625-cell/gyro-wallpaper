@@ -45,7 +45,13 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
 
     class Node(val x: Float, val y: Float, val r: Float, val z: Float)
 
-    enum class TubeKind { PLAIN, BODY, STRAND, CLOUD_TAIL }
+    enum class TubeKind {
+        PLAIN, BODY, STRAND, CLOUD_TAIL,
+        /** 腕（細かい鱗） */ LIMB,
+        /** 指（横に入る鱗板の帯と関節のしわ） */ FINGER,
+        /** 鉤爪（稜線の立った断面） */ CLAW;
+        val continuous get() = this == BODY || this == LIMB || this == FINGER || this == CLAW
+    }
 
     /** 円筒（太さ・高さが変わる管）。龍の胴・脚・角・たてがみ・ひげ・爪など */
     fun tube(nodes: List<Node>, kind: TubeKind, relief: Float = 0.045f, spikes: Boolean = false) {
@@ -53,7 +59,10 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
         val sCum = FloatArray(nodes.size)
         for (i in 1 until nodes.size) sCum[i] = sCum[i - 1] + dist(nodes[i - 1], nodes[i])
         val total = sCum.last()
-        if (kind == TubeKind.BODY) bodyCore(nodes, sCum, relief)
+        if (kind.continuous) {
+            bodyCore(nodes, sCum, relief, kind)
+            if (!spikes) return
+        }
         for (i in 0 until nodes.size - 1) {
             val a = nodes[i]
             val b = nodes[i + 1]
@@ -73,7 +82,7 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
                 val z = a.z + (b.z - a.z) * t
                 val s = s0 + segLen * t
                 val sd = if (cross >= 0f) d else -d
-                if (d < r && kind == TubeKind.BODY) {
+                if (d < r && kind.continuous) {
                     EMPTY // 胴の中身は bodyCore で作る
                 } else if (d < r) {
                     val q = sd / r
@@ -85,7 +94,7 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
                             val g = min(abs(q - 0.35f), abs(q + 0.35f))
                             hh -= 0.02f * exp(-(g / 0.12f) * (g / 0.12f))
                         }
-                        TubeKind.PLAIN -> Unit
+                        else -> Unit
                     }
                     hh
                 } else if (spikes && sd < 0f) {
@@ -104,7 +113,7 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
      * 胴の本体。区間ごとに高さの大きい方を残すと、曲がり角で鱗の並びが食い違う。
      * そこで画素ごとに「いちばん近い区間」の（胴に沿った長さ s, 横位置 q）を採用し、鱗を 1 枚の連続した模様にする。
      */
-    private fun bodyCore(nodes: List<Node>, sCum: FloatArray, relief: Float) {
+    private fun bodyCore(nodes: List<Node>, sCum: FloatArray, relief: Float, kind: TubeKind) {
         val maxR = nodes.maxOf { it.r } + 0.5f
         val i0 = ((nodes.minOf { it.x } - maxR + worldW / 2) * pxPerUnit).toInt().coerceIn(0, nx - 1)
         val i1 = ((nodes.maxOf { it.x } + maxR + worldW / 2) * pxPerUnit).toInt().coerceIn(0, nx - 1)
@@ -155,7 +164,22 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
             val q = bestQ[k]
             if (abs(q) >= 1f) continue
             val r = bestR[k]
-            val hh = bestZ[k] + relief * r * max(0f, 1f - q * q).pow(0.55f) + bodyDetail(bestS[k], q, r)
+            val s = bestS[k]
+            val hh = when (kind) {
+                TubeKind.BODY -> bestZ[k] + relief * r * max(0f, 1f - q * q).pow(0.55f) + bodyDetail(s, q, r)
+                TubeKind.LIMB -> bestZ[k] + relief * r * max(0f, 1f - q * q).pow(0.6f) + scales(s, q, r, 1.15f, 0.65f)
+                TubeKind.FINGER -> {
+                    // 鳥や恐竜の指のような横帯の鱗板
+                    val f = fract(s / 0.62f)
+                    val band = 0.022f * smooth(0.0f, 0.8f, f) - 0.035f * smooth(0.86f, 1f, f)
+                    bestZ[k] + relief * r * max(0f, 1f - q * q).pow(0.6f) + band * (1f - smooth(0.7f, 0.95f, abs(q)))
+                }
+                else -> {
+                    // 鉤爪：中央に稜線、両脇に浅い溝
+                    val aq = abs(q)
+                    bestZ[k] + relief * r * (1f - aq).pow(0.7f) - 0.014f * exp(-((aq - 0.55f) / 0.10f).let { it * it })
+                }
+            }
             val idx = j * nx + i
             if (hh > h[idx]) h[idx] = hh
         }
@@ -168,8 +192,11 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
             val gv = min(f, 1f - f)
             return -0.032f * exp(-(gv / 0.07f) * (gv / 0.07f)) - 0.018f * (q - 0.42f)
         }
-        // うろこ：千鳥に並んだ円のうち、頭側のものが見える
-        val g = 2.5f
+        return scales(s, q, r, 2.5f, 1f)
+    }
+
+    /** うろこ：千鳥に並んだ円のうち、頭側のものが見える。g = 大きさ、amp = 彫りの強さ */
+    private fun scales(s: Float, q: Float, r: Float, g: Float, amp: Float): Float {
         val u = s / g
         val v = (q * r * 1.35f) / g
         var bestX = 1e9f
@@ -192,7 +219,7 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
         val lift = 0.036f * smooth(0.05f, 0.92f, bestD)
         val cut = 0.060f * smooth(0.92f, 1f, bestD)
         val rib = 0.006f * groove(fract(bestD * 3f), 0.12f) * smooth(0.2f, 0.6f, bestD)
-        return lift - cut - rib - 0.012f
+        return (lift - cut - rib - 0.012f) * amp
     }
 
     enum class BlobKind { DOME, SPIRAL, EYE, PEARL }
