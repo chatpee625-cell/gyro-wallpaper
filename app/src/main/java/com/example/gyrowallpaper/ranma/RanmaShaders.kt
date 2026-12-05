@@ -152,7 +152,7 @@ void main() {
     vec2 Pc = P + slope * uFrame.z;
     float oc = max(abs(Pc.x) - open.x, abs(Pc.y) - open.y);
     if (oc > 0.0) {
-        vec3 c = frameShade(Pc, min(oc, uFrame.y * 0.5), L, V) * 0.62;
+        vec3 c = frameShade(Pc, min(oc, uFrame.y * 0.5), L, V) * 0.80;
         gl_FragColor = vec4(c, 1.0);
         return;
     }
@@ -193,14 +193,14 @@ void main() {
     // 彫刻が格子に落とす影
     vec2 Ps = Pb + (L.xy / max(L.z, 0.2)) * (uBgDepth + uDepth * 0.4);
     bg *= 1.0 - 0.75 * maskAt(toUv(Ps));
-    bg *= 0.85;
+    bg *= 0.70;
     float hole = max(1.0 - maskAt(uv), smoothstep(0.92, 0.975, layer));
 
     // ---- 木彫りの陰影
     vec3 base = grade(texture2D(uColorTex, uv).rgb);
 
     // 深度から Sobel で法線
-    vec2 tx = uTexel * 2.0;
+    vec2 tx = uTexel * 3.0;   // 広めにとって面をなめらかに
     float tl = depthAt(uv + vec2(-tx.x, -tx.y));
     float tc = depthAt(uv + vec2(0.0, -tx.y));
     float tr = depthAt(uv + vec2(tx.x, -tx.y));
@@ -222,18 +222,18 @@ void main() {
     vec3 L0 = normalize(vec3(-0.10, 0.35, 0.93));
     float d1 = max(dot(n, L), 0.0);
     float d0 = max(dot(n, L0), 0.0);
-    float shade = clamp((0.42 + 0.58 * d1) / (0.42 + 0.58 * d0), 0.6, 1.5);
+    float shade = clamp((0.45 + 0.55 * d1) / (0.45 + 0.55 * d0), 0.65, 1.45);
     vec3 col = base * mix(1.0, shade, uRelight);
 
     // 傾きで動く自己影
     vec2 lW = (L.xy / max(L.z, 0.2)) * uDepth;
     vec2 dUVL = vec2(lW.x / (2.0 * uImgHalf.x), -lW.y / (2.0 * uImgHalf.y));
     float occ = 0.0;
-    float jit = hash12(gl_FragCoord.xy);
-    for (int j = 1; j <= 8; j++) {
-        float t = (float(j) - jit) / 8.0 * layer;
+    float jit = 0.25 + 0.5 * hash12(gl_FragCoord.xy);
+    for (int j = 1; j <= 10; j++) {
+        float t = (float(j) - jit) / 10.0 * layer;
         float s = 1.0 - depthAt(uv + dUVL * t);
-        occ = max(occ, clamp(((layer - t) - s) / (0.01 + 0.30 * t), 0.0, 1.0));
+        occ = max(occ, clamp(((layer - t) - s) / (0.015 + 0.40 * t), 0.0, 1.0));
     }
     col *= 1.0 - occ * 0.45 * uRelight;
     col *= mix(1.0, 0.5, steep);
@@ -254,10 +254,10 @@ void main() {
     float of = max(abs(Pf.x) - open.x, abs(Pf.y) - open.y);
     float fshadow = smoothstep(-1.2, 1.0, of);
     vec3 outCol = mix(col, bg, hole);
-    outCol *= 1.0 - 0.55 * fshadow;
+    outCol *= 1.0 - 0.22 * fshadow;
     // 額縁際の暗がり
     float edge = -max(abs(Pc.x) - open.x, abs(Pc.y) - open.y);
-    outCol *= 0.75 + 0.25 * smoothstep(0.0, 2.5, edge);
+    outCol *= 0.92 + 0.08 * smoothstep(0.0, 2.5, edge);
     gl_FragColor = vec4(outCol, 1.0);
 }
 """

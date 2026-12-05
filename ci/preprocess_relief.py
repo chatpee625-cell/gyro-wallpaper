@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -186,7 +186,10 @@ def fallback_depth(lum: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
 def write_outputs(rgb: np.ndarray, mask: np.ndarray, depth: np.ndarray) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(OUT_DIR / "relief_color.jpg", quality=92, optimize=True)
+    # 拡大でぼやけた輪郭を軽く締める（色画像だけ。深度は滑らかなまま）
+    color = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+    color = color.filter(ImageFilter.UnsharpMask(radius=1.4, percent=85, threshold=2))
+    color.save(OUT_DIR / "relief_color.jpg", quality=95, subsampling=0, optimize=True)
     Image.fromarray((mask * 255.0 + 0.5).astype(np.uint8), mode="L").save(OUT_DIR / "relief_mask.png", optimize=True)
 
     d16 = (np.clip(depth, 0.0, 1.0) * 65535.0 + 0.5).astype(np.uint32)

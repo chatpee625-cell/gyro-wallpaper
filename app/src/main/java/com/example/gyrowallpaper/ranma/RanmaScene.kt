@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 internal object RanmaScene {
     /** 目の高さ（遠近の強さ）と、最大に傾けたときの目の横移動量 */
     const val EYE_HEIGHT = 190f
-    const val MAX_EYE_SHIFT = 95f
+    const val MAX_EYE_SHIFT = 141f   // 見込み角 約 37°（atan(141/190)）
 
     /** 彫りの深さ・格子パネルまでの距離 */
     const val RELIEF_DEPTH = 9.0f
@@ -32,10 +32,10 @@ internal object RanmaScene {
      * 檜・古木調の色補正：彩度、明るさ、古色（暖かみ）、コントラスト。
      * 白木の写真をホーム画面で落ち着いて見えるよう、彩度と明るさを少し抑える。
      */
-    val GRADE = floatArrayOf(0.74f, 0.76f, 0.10f, 1.10f)
+    val GRADE = floatArrayOf(0.76f, 0.64f, 0.14f, 1.10f)
 
     private val baseLight = floatArrayOf(-0.40f, 0.50f, 0.80f)
-    private const val LIGHT_SWING = 0.5f
+    private const val LIGHT_SWING = 0.6f
 
     /**
      * @param aspect 画面の高さ / 幅

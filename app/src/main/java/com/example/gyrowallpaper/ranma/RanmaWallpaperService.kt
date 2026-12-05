@@ -23,7 +23,7 @@ class RanmaWallpaperService : WallpaperService() {
             // 表示開始時の姿勢を (0, 0) とし、±25° で最大（sin 25° ≒ 0.42）。値はなめらかに補間する
             recenterSeconds = 6.0f
             fullTilt = 0.42f
-            smoothingSeconds = 0.12f
+            smoothingSeconds = 0.07f
         }
         private val renderer = RanmaRenderer(assets, tilt)
         private var glView: WallpaperGLView? = null
