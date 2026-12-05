@@ -21,22 +21,25 @@ Pixel 7 Pro 向けの、端末の傾きで3層（背景・中景・前景）の�
 | 名前 | 内容 |
 |---|---|
 | **Gyro Parallax** | 夜空・山・森の3レイヤー視差（Canvas 描画、PNG 差し替え可） |
-| **Gyro 錦鯉の池** | OpenGL ES の3D風の池。傾けると水底・鯉（深さごと）・水面の映り込みがずれ、タップで波紋が立ち鯉が寄ってくる |
+| **Gyro 錦鯉の池** | OpenGL ES の本物の 3D。画面を「水面の窓」に見立て、傾きで目の位置を動かすので鯉の横姿や蓮の花が立体的に見える |
 
 どちらも 1 つの APK に入っていて、ライブ壁紙の一覧に別々に表示されます。
 
 ### 錦鯉の池の構成（`koi/` パッケージ）
 
+Android に依存しない部分（`Mat4` / `PondMeshes` / `PondShaders` / `PondScene`）が絵作りと動きのすべてを持ち、
+描画命令（`DrawCall`）のリストを作ります。`KoiPondRenderer` はそれを GPU で実行するだけです。
+
 | ファイル | 役割 |
 |---|---|
-| `KoiPondWallpaperService.kt` | GLSurfaceView を壁紙の Surface に載せる。タップ受付・60fps 制限 |
-| `KoiPondRenderer.kt` | 描画の流れ（シーン → 水面 → 浮遊物）と傾きによる深さ別のずれ |
-| `KoiShaders.kt` | 池の底のコースティクス、鯉のしなり、水面の屈折・映り込み・きらめき |
-| `PondSim.kt` | 鯉の遊泳（ゆらぎ・群れの回避・浮上してパクッ）、葉や花びらの漂い、波紋 |
-| `KoiArt.kt` | 鯉 7 品種・小石・蓮の葉・睡蓮・花びらをプログラムで描画 |
+| `PondScene.kt` | 鯉 2 匹の遊泳、蓮の配置、傾き→目の位置（オフアクシス透視）、描画命令の組み立て |
+| `PondMeshes.kt` | 鯉の体（実物の輪郭から作る回転体）・ひれ、蓮の葉・花びら・花托・おしべ・茎の 3D 形状 |
+| `PondShaders.kt` | うろこ・紅白の模様・目、ひれの透け、葉脈と水玉、花びらの色、底の小石と影、水の霞 |
+| `KoiPondRenderer.kt` | 底の焼き込み → 影 → 本描画（4x MSAA） |
+| `KoiPondWallpaperService.kt` | 壁紙の Surface に GL を載せる。傾けている間 60fps、静止中 30fps |
 
-調整しやすい値: `KoiPondRenderer.SHIFT_RATIO`（傾きでずれる量）、`SCENE_SCALE`（内部解像度＝負荷）、
-`PondSim` の鯉の数・大きさ・速さ。
+調整しやすい値（`PondScene`）: `maxEyeShift`（傾けたときの回り込み量）、`eyeHeight`（遠近の強さ）、
+鯉の大きさ・速さ（`kois`）、葉と花の配置（`layout()`）。
 
 ## 仕組み（Gyro Parallax）
 

@@ -3,17 +3,14 @@ package com.example.gyrowallpaper.koi
 import android.hardware.SensorManager
 import android.opengl.GLSurfaceView
 import android.os.Build
-import android.os.Bundle
-import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
-import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import com.example.gyrowallpaper.TiltTracker
 
 /**
- * 錦鯉の池ライブ壁紙（OpenGL ES 2.0）。
+ * 錦鯉の池ライブ壁紙（OpenGL ES 2.0 の 3D）。
  * GLSurfaceView のスレッド管理を借りて、壁紙の Surface に描画する。
  */
 class KoiPondWallpaperService : WallpaperService() {
@@ -23,15 +20,15 @@ class KoiPondWallpaperService : WallpaperService() {
     inner class KoiEngine : Engine(), Choreographer.FrameCallback {
 
         private val tilt = TiltTracker(getSystemService(SENSOR_SERVICE) as SensorManager).apply {
-            recenterSeconds = 4.0f
-            fullTilt = 0.26f
+            recenterSeconds = 5.0f
+            fullTilt = 0.30f
+            smoothingSeconds = 0.12f
         }
         private val renderer = KoiPondRenderer(tilt)
         private var glView: WallpaperGLView? = null
         private var visible = false
         private var frameScheduled = false
         private var lastRequestNanos = 0L
-        private var lastTapMs = 0L
 
         /** 壁紙の SurfaceHolder を使う GLSurfaceView */
         inner class WallpaperGLView : GLSurfaceView(this@KoiPondWallpaperService) {
@@ -41,11 +38,10 @@ class KoiPondWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-            setTouchEventsEnabled(true)
             setOffsetNotificationsEnabled(false)
             glView = WallpaperGLView().apply {
                 setEGLContextClientVersion(2)
-                setEGLConfigChooser(8, 8, 8, 0, 0, 0)
+                setEGLConfigChooser(MsaaConfigChooser())
                 preserveEGLContextOnPause = true
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
@@ -72,23 +68,6 @@ class KoiPondWallpaperService : WallpaperService() {
             tilt.displayRotation = currentRotation()
         }
 
-        override fun onTouchEvent(event: MotionEvent) {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) tap(event.x, event.y)
-        }
-
-        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
-            // ホーム画面の何もない所をタップしたとき、ランチャーから届く
-            if (action == "android.wallpaper.tap") tap(x.toFloat(), y.toFloat())
-            return null
-        }
-
-        private fun tap(x: Float, y: Float) {
-            val now = SystemClock.uptimeMillis()
-            if (now - lastTapMs < 120) return // タッチとコマンドの二重検出を防ぐ
-            lastTapMs = now
-            renderer.queueTap(x, y)
-        }
-
         override fun onDestroy() {
             tilt.stop()
             cancelFrame()
@@ -97,11 +76,13 @@ class KoiPondWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
-        // 120Hz 画面でも 60fps 程度に抑えて電池を節約
+        /** 傾けている間は約60fps、静止中は約30fps（鯉はゆっくりなので十分なめらか） */
         override fun doFrame(frameTimeNanos: Long) {
             frameScheduled = false
             if (!visible) return
-            if (frameTimeNanos - lastRequestNanos >= MIN_FRAME_NANOS) {
+            val moving = System.nanoTime() - renderer.lastMotionNanos < 600_000_000L
+            val interval = if (moving) FRAME_60 else FRAME_30
+            if (frameTimeNanos - lastRequestNanos >= interval) {
                 lastRequestNanos = frameTimeNanos
                 glView?.requestRender()
             }
@@ -129,6 +110,7 @@ class KoiPondWallpaperService : WallpaperService() {
     }
 
     private companion object {
-        const val MIN_FRAME_NANOS = 15_500_000L
+        const val FRAME_60 = 15_500_000L
+        const val FRAME_30 = 32_000_000L
     }
 }
