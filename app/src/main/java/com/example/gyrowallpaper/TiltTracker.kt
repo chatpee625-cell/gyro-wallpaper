@@ -18,13 +18,13 @@ import kotlin.math.exp
 class TiltTracker(private val sensorManager: SensorManager) : SensorEventListener {
 
     /** 中心へ戻る速さ（秒）。大きいほどゆっくり戻る。 */
-    var recenterSeconds = 2.5f
+    var recenterSeconds = 4.0f
 
     /** 表示値の平滑化（秒）。 */
     var smoothingSeconds = 0.09f
 
-    /** この傾き量（重力の正規化成分、0.34 ≒ 20°）でオフセットが最大になる。 */
-    var fullTilt = 0.34f
+    /** この傾き量（重力の正規化成分、0.26 ≒ 15°）でオフセットが最大になる。 */
+    var fullTilt = 0.26f
 
     /** 画面の回転（Surface.ROTATION_*）。センサー軸を画面軸に合わせるため。 */
     var displayRotation = Surface.ROTATION_0

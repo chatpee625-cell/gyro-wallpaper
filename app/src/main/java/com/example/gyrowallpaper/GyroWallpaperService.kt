@@ -140,6 +140,6 @@ class GyroWallpaperService : WallpaperService() {
     private companion object {
         const val TAG = "GyroWallpaper"
         /** 画面短辺に対する前景の最大移動量 */
-        const val SHIFT_RATIO = 0.07f
+        const val SHIFT_RATIO = 0.12f
     }
 }

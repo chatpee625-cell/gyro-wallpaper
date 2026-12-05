@@ -18,7 +18,7 @@ object LayerFactory {
 
     /** 奥から手前の順。depth は動く量の比率（1.0 で最大）。 */
     private val specs = listOf(
-        Spec("background.png", 0.25f) { SkyShapeLayer(it) },
+        Spec("background.png", 0.15f) { SkyShapeLayer(it) },
         Spec("midground.png", 0.55f) { MountainShapeLayer(it) },
         Spec("foreground.png", 1.0f) { ForestShapeLayer(it) },
     )

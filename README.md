@@ -28,8 +28,8 @@ Pixel 7 Pro 向けの、端末の傾きで3層（背景・中景・前景）の�
 
 調整しやすいパラメータ:
 
-- `TiltTracker.recenterSeconds` … 中心へ戻る速さ（既定 2.5 秒）
-- `TiltTracker.fullTilt` … 最大まで動く傾き量（既定 0.34 ≒ 20°）
+- `TiltTracker.recenterSeconds` … 中心へ戻る速さ（既定 4 秒）
+- `TiltTracker.fullTilt` … 最大まで動く傾き量（既定 0.26 ≒ 15°）
 - `TiltTracker.smoothingSeconds` … 動きの滑らかさ
 - `GyroWallpaperService.SHIFT_RATIO` … 前景の最大移動量（画面短辺比）
 - `LayerFactory.specs` の `depth` … レイヤーごとの動く量
