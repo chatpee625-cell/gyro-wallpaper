@@ -12,9 +12,13 @@ internal object TeardownScene {
     const val EYE_HEIGHT = 190f
     const val MAX_EYE_SHIFT = 175f   // 見込み角 約 43°（atan(175/190)）。20° までの動きは従来と同じで、30° まで動き続ける
 
-    /** ガラスから部品のいちばん手前までのすき間と、部品の高低差（いちばん奥の溝まで） */
-    const val GLASS_GAP = 1.0f
-    const val RELIEF_DEPTH = 3.6f
+    /**
+     * ガラスから部品のいちばん手前までのすき間と、部品の高低差（いちばん奥の溝まで）。
+     * すき間は基板全体が枠に対してずれる量なので、増やしても絵が崩れない。
+     * 高低差は 7〜7.5 くらいまでが限度（それ以上は 30° 傾けたとき部品の側面の伸びやゆがみが目立つ）。
+     */
+    const val GLASS_GAP = 2.5f
+    const val RELIEF_DEPTH = 7.0f
 
     /** ダークアルミの内枠：幅、面取りの幅、開口部の角の丸み */
     const val FRAME_WIDTH = 3.0f

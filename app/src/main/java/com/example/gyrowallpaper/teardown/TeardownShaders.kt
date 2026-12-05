@@ -130,10 +130,10 @@ vec3 boardShade(vec2 P, vec2 slope, vec3 V) {
     float gap = uFrame.w;
     vec2 Pc = P + slope * gap;
 
-    // ---- 視差遮蔽：部品の表面に当たるまで奥へ（24 段＋線形補間＋二分探索）
+    // ---- 視差遮蔽：部品の表面に当たるまで奥へ（32 段＋線形補間＋二分探索）
     vec2 uvTop = toUv(Pc);
     vec2 dUV = toDuv(slope * uDepth);
-    const int STEPS = 24;
+    const int STEPS = 32;
     float stepL = 1.0 / float(STEPS);
     float layer = 0.0;
     float prevLayer = 0.0;
@@ -181,7 +181,10 @@ vec3 boardShade(vec2 P, vec2 slope, vec3 V) {
     float dzdx = gx / 8.0 * uDepth / texW.x;
     float dzdy = -gy / 8.0 * uDepth / texW.y;
     vec3 n = normalize(vec3(-dzdx, -dzdy, 1.0));
-    float edgeness = smoothstep(0.35, 2.2, length(vec2(dzdx, dzdy)));
+    float slopeLen = length(vec2(dzdx, dzdy));
+    float edgeness = smoothstep(0.35, 2.2, slopeLen);
+    // 部品の側面（急な壁）。斜めから覗くと写真の縁の色が引き伸ばされるので、陰の中として暗く沈める
+    float steep = smoothstep(2.5, 6.0, slopeLen);
 
     // ---- 写真に写り込んだ正面の光を、傾きで動く点光源に置き換える
     vec3 L = lightDir(S);
@@ -232,8 +235,11 @@ vec3 boardShade(vec2 P, vec2 slope, vec3 V) {
     vec2 Pf = Ph + L.xy / max(L.z, 0.2) * hz;
     float pen = 0.25 + 0.10 * hz;
     c *= 1.0 - 0.62 * smoothstep(-pen, pen, sdOpen(Pf));
+    c *= mix(1.0, 0.55, steep);
     float e = -sdOpen(Ph);
     c *= 0.60 + 0.40 * smoothstep(0.0, 2.0 + 0.5 * hz, e);
+    // 枠の下にもぐり込んだ所はほとんど光が届かない
+    c *= mix(1.0, 0.18, smoothstep(0.0, 2.5, -e));
     return c;
 }
 
