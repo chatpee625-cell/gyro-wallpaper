@@ -49,21 +49,26 @@ float fbm(vec2 p) {
     return s;
 }
 
-float heightAt(vec2 uv) { return texture2D(uHeightTex, uv).r; }
+float heightAt(vec2 uv) {
+    vec4 t = texture2D(uHeightTex, uv);
+    return (t.r * 255.0 * 256.0 + t.b * 255.0) / 65535.0;
+}
 
-// 欅の木目。p はワールド座標（z は彫りの深さ方向）。region: 0 彫刻/縦框, 1 横框
+// 檜・楠の木目。p はワールド座標（z は彫りの深さ方向）。horizontal: 横框
 vec3 wood(vec3 p, float horizontal) {
     vec2 q = horizontal > 0.5 ? p.yx : p.xy;
     float warp = fbm(vec2(q.x * 0.06, q.y * 0.010)) * 7.0 + fbm(vec2(q.x * 0.3, q.y * 0.05)) * 0.8;
     float w = q.x * 0.45 + warp * 0.7 + p.z * 0.35;
     float ring = fract(w);
     float late = smoothstep(0.55, 0.95, ring) * (1.0 - smoothstep(0.95, 1.0, ring));
-    float pores = vnoise(vec2(q.x * 4.0, q.y * 0.22)) * 0.5 + vnoise(vec2(q.x * 9.0, q.y * 0.6)) * 0.5;
-    vec3 early = vec3(0.70, 0.48, 0.27);
-    vec3 dark = vec3(0.58, 0.37, 0.19);
-    vec3 col = mix(early, dark, late * 0.45);
-    col *= 0.94 + 0.08 * pores;
-    col *= 0.92 + 0.14 * vnoise(q * vec2(0.04, 0.012));
+    float fine = 0.5 + 0.5 * sin(q.x * 11.0 + warp * 9.0 + p.z * 4.0);
+    float pores = vnoise(vec2(q.x * 6.0, q.y * 0.35));
+    vec3 early = vec3(0.76, 0.56, 0.34);
+    vec3 dark = vec3(0.64, 0.44, 0.24);
+    vec3 col = mix(early, dark, late * 0.35);
+    col *= 0.97 + 0.04 * fine;
+    col *= 0.96 + 0.06 * pores;
+    col *= 0.93 + 0.12 * vnoise(q * vec2(0.05, 0.015));
     return col;
 }
 
@@ -121,45 +126,68 @@ void main() {
     vec3 bgP = P + r * (uBgDepth / -r.z);
     vec3 bg = shoji(bgP.xy);
 
-    // ---- 木の陰影
-    vec3 n = normalize(texture2D(uNormalTex, uv).xyz * 2.0 - 1.0);
+    // ---- 木の陰影（光の計算はリニア空間で行い、最後にガンマを戻す）
+    vec4 nt = texture2D(uNormalTex, uv);
+    vec3 n = normalize(nt.xyz * 2.0 - 1.0);
+    // 透かしの側面に当たったときは、高さの勾配から滑らかな横向きの法線を作る（画素の筋を出さない）
+    vec2 o = vec2(0.30) / uPanel;
+    vec2 g = vec2(heightAt(uv + vec2(o.x, 0.0)) - heightAt(uv - vec2(o.x, 0.0)),
+                  heightAt(uv + vec2(0.0, o.y)) - heightAt(uv - vec2(0.0, o.y))) * uDepth / 0.60;
+    float steep = smoothstep(2.0, 5.0, length(g));
+    vec3 wallN = normalize(vec3(-normalize(g + 1e-5), 0.35));
+    n = normalize(mix(n, wallN, steep));
     vec3 L = normalize(uLight);
     vec3 V = normalize(uEye - hitW);
 
-    // 自己影：光の方向へ高さマップをたどる
+    // 自己影：光の方向へ高さマップをたどる。遠い遮りほど影がぼける
     vec2 dUVL = (L.xy / L.z) * uDepth / uPanel;
-    float shadow = 0.0;
+    float occ = 0.0;
     const int SSTEPS = 14;
-    float jit = hash12(gl_FragCoord.xy) * 0.9;
+    float jit = hash12(gl_FragCoord.xy);
     for (int j = 1; j <= SSTEPS; j++) {
         float t = (float(j) - jit) / float(SSTEPS) * layer;
         float rayDepth = layer - t;
         float s = 1.0 - heightAt(uv + dUVL * t);
-        shadow = max(shadow, clamp((rayDepth - s) * 6.0, 0.0, 1.0) * (1.0 - 0.6 * float(j) / float(SSTEPS)));
+        occ = max(occ, clamp((rayDepth - s) / (0.008 + 0.18 * t), 0.0, 1.0));
     }
-    float lit = 1.0 - shadow * 0.92;
+    float lit = 1.0 - occ * 0.88;
 
-    float cav = hs.g * 2.0 - 1.0;
-    float ao = 1.0 - smoothstep(0.0, 0.6, cav) * 0.55;
-    float wear = smoothstep(0.0, -0.5, cav);
-    vec3 albedo = wood(hitW, step(0.75, hs.b));
-    albedo = mix(albedo, albedo * 1.18 + 0.02, wear * 0.6);
-    albedo *= mix(1.0, 0.45, layer);
+    float cav = hs.g * 2.0 - 1.0;   // + = 細かなくぼみ
+    float big = nt.a * 2.0 - 1.0;   // + = 周りより低い所
+    float ao = (1.0 - smoothstep(0.0, 0.75, cav) * 0.70) * (1.0 - smoothstep(0.0, 0.8, big) * 0.50);
+    float edge = smoothstep(0.0, -0.6, cav);
 
-    float ndl = max(dot(n, L), 0.0);
-    vec3 lightCol = vec3(1.0, 0.90, 0.74);
-    vec3 col = albedo * (vec3(0.16, 0.13, 0.10) * (0.5 + 0.5 * n.z) * ao + lightCol * ndl * lit * 0.88 * mix(1.0, 0.8, 1.0 - ao));
+    // 横框だけ木目を横向きに（枠の幅はデザイン側と同じ 5.5）
+    vec2 eg = 0.5 * uPanel - abs(hitW.xy);
+    float horiz = step(min(eg.x, eg.y), 5.5) * step(eg.y, eg.x);
+    vec3 albedo = wood(hitW, horiz);
+    // 奥まった所は手垢と埃でやや濃く赤み、角は擦れて明るい
+    albedo *= mix(vec3(1.0), vec3(0.70, 0.58, 0.48), smoothstep(0.05, 0.8, cav) * 0.8);
+    albedo = mix(albedo, min(albedo * 1.14 + 0.03, vec3(1.0)), edge * 0.6);
+    albedo *= mix(1.0, 0.55, layer);
+    vec3 alb = pow(albedo, vec3(2.2));
+
+    float ndl = dot(n, L);
+    float key = clamp((ndl + 0.08) / 1.08, 0.0, 1.0);
+    key *= key;
+    vec3 lightCol = vec3(1.0, 0.88, 0.70) * 1.35;
+    vec3 fillCol = vec3(0.80, 0.80, 0.82) * 0.15;
+    vec3 lin = alb * (lightCol * key * lit * (0.45 + 0.55 * ao) + fillCol * (0.45 + 0.55 * n.z) * ao);
+    // 薄く油の染みた艶（ごく控えめ、広い）
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(n, H), 0.0), 24.0) * (0.06 + 0.12 * wear) * lit;
-    col += lightCol * spec;
+    lin += lightCol * pow(max(dot(n, H), 0.0), 14.0) * 0.025 * lit * ao;
+    // 側面（鋸で挽いた面）
+    lin *= mix(1.0, 0.60, steep);
+    vec3 col = pow(lin, vec3(1.0 / 2.2));
 
-    // 透かしの側面（鋸で挽いた面）は光が回りにくく、少し沈んだ色
-    float wall = smoothstep(0.35, 0.85, 1.0 - n.z);
-    col *= mix(1.0, 0.62, wall);
-    vec3 outCol = mix(bg, col, smoothstep(0.30, 0.70, cover));
+    // 透かし（穴）は高さ 0 なので、底まで届いた視線だけが奥の背景を見る
+    float woodMask = max(1.0 - smoothstep(0.95, 0.995, layer), smoothstep(0.3, 0.7, cover) * step(layer, 0.95));
+    vec3 outCol = mix(bg, col, woodMask);
     // 周辺をわずかに暗く
     vec2 c = vNdc;
     outCol *= 1.0 - 0.30 * smoothstep(0.4, 1.4, length(c * vec2(1.0, 0.8)));
+    // 写真らしさ：ごく弱い粒状感
+    outCol += (hash12(gl_FragCoord.xy + 17.0) - 0.5) * 0.012;
     gl_FragColor = vec4(outCol, 1.0);
 }
 """

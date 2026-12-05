@@ -53,6 +53,7 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
         val sCum = FloatArray(nodes.size)
         for (i in 1 until nodes.size) sCum[i] = sCum[i - 1] + dist(nodes[i - 1], nodes[i])
         val total = sCum.last()
+        if (kind == TubeKind.BODY) bodyCore(nodes, sCum, relief)
         for (i in 0 until nodes.size - 1) {
             val a = nodes[i]
             val b = nodes[i + 1]
@@ -72,9 +73,11 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
                 val z = a.z + (b.z - a.z) * t
                 val s = s0 + segLen * t
                 val sd = if (cross >= 0f) d else -d
-                if (d < r) {
+                if (d < r && kind == TubeKind.BODY) {
+                    EMPTY // 胴の中身は bodyCore で作る
+                } else if (d < r) {
                     val q = sd / r
-                    var hh = z + relief * r * sqrt(max(0f, 1f - q * q))
+                    var hh = z + relief * r * max(0f, 1f - q * q).pow(if (kind == TubeKind.BODY) 0.55f else 0.45f)
                     when (kind) {
                         TubeKind.BODY -> hh += bodyDetail(s, q, r)
                         TubeKind.STRAND -> hh -= 0.018f * exp(-(q / 0.22f) * (q / 0.22f)) * min(1f, r / 0.8f)
@@ -94,6 +97,67 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
                     if (e < l) z + 0.02f + 0.07f * (1f - e / l) * (0.6f + 0.4f * (1f - f)) - 0.015f * groove(f, 0.5f) else EMPTY
                 } else EMPTY
             }
+        }
+    }
+
+    /**
+     * 胴の本体。区間ごとに高さの大きい方を残すと、曲がり角で鱗の並びが食い違う。
+     * そこで画素ごとに「いちばん近い区間」の（胴に沿った長さ s, 横位置 q）を採用し、鱗を 1 枚の連続した模様にする。
+     */
+    private fun bodyCore(nodes: List<Node>, sCum: FloatArray, relief: Float) {
+        val maxR = nodes.maxOf { it.r } + 0.5f
+        val i0 = ((nodes.minOf { it.x } - maxR + worldW / 2) * pxPerUnit).toInt().coerceIn(0, nx - 1)
+        val i1 = ((nodes.maxOf { it.x } + maxR + worldW / 2) * pxPerUnit).toInt().coerceIn(0, nx - 1)
+        val j0 = ((nodes.minOf { it.y } - maxR + worldH / 2) * pxPerUnit).toInt().coerceIn(0, ny - 1)
+        val j1 = ((nodes.maxOf { it.y } + maxR + worldH / 2) * pxPerUnit).toInt().coerceIn(0, ny - 1)
+        val bw = i1 - i0 + 1
+        val bh = j1 - j0 + 1
+        val bestQ = FloatArray(bw * bh) { 2f }
+        val bestS = FloatArray(bw * bh)
+        val bestR = FloatArray(bw * bh)
+        val bestZ = FloatArray(bw * bh)
+        for (seg in 0 until nodes.size - 1) {
+            val a = nodes[seg]
+            val b = nodes[seg + 1]
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len2 = max(dx * dx + dy * dy, 1e-6f)
+            val segLen = sqrt(len2)
+            val pad = max(a.r, b.r) + 0.5f
+            val si0 = ((min(a.x, b.x) - pad + worldW / 2) * pxPerUnit).toInt().coerceIn(i0, i1)
+            val si1 = ((max(a.x, b.x) + pad + worldW / 2) * pxPerUnit).toInt().coerceIn(i0, i1)
+            val sj0 = ((min(a.y, b.y) - pad + worldH / 2) * pxPerUnit).toInt().coerceIn(j0, j1)
+            val sj1 = ((max(a.y, b.y) + pad + worldH / 2) * pxPerUnit).toInt().coerceIn(j0, j1)
+            for (j in sj0..sj1) {
+                val y = (j + 0.5f) / pxPerUnit - worldH / 2
+                for (i in si0..si1) {
+                    val x = (i + 0.5f) / pxPerUnit - worldW / 2
+                    val t = (((x - a.x) * dx + (y - a.y) * dy) / len2).coerceIn(0f, 1f)
+                    val px = a.x + dx * t
+                    val py = a.y + dy * t
+                    val d = sqrt((x - px) * (x - px) + (y - py) * (y - py))
+                    val r = a.r + (b.r - a.r) * t
+                    if (d >= r) continue
+                    val cross = dx * (y - a.y) - dy * (x - a.x)
+                    val q = (if (cross >= 0f) d else -d) / r
+                    val k = (j - j0) * bw + (i - i0)
+                    if (abs(q) < abs(bestQ[k])) {
+                        bestQ[k] = q
+                        bestS[k] = sCum[seg] + segLen * t
+                        bestR[k] = r
+                        bestZ[k] = a.z + (b.z - a.z) * t
+                    }
+                }
+            }
+        }
+        for (j in j0..j1) for (i in i0..i1) {
+            val k = (j - j0) * bw + (i - i0)
+            val q = bestQ[k]
+            if (abs(q) >= 1f) continue
+            val r = bestR[k]
+            val hh = bestZ[k] + relief * r * max(0f, 1f - q * q).pow(0.55f) + bodyDetail(bestS[k], q, r)
+            val idx = j * nx + i
+            if (hh > h[idx]) h[idx] = hh
         }
     }
 
@@ -125,9 +189,10 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
             }
         }
         if (bestD > 1.5f) return 0f
-        val dome = 0.024f * (1f - bestD * bestD)
-        val edge = smooth(0.80f, 1f, bestD)
-        return dome - 0.045f * edge
+        val lift = 0.036f * smooth(0.05f, 0.92f, bestD)
+        val cut = 0.060f * smooth(0.92f, 1f, bestD)
+        val rib = 0.006f * groove(fract(bestD * 3f), 0.12f) * smooth(0.2f, 0.6f, bestD)
+        return lift - cut - rib - 0.012f
     }
 
     enum class BlobKind { DOME, SPIRAL, EYE, PEARL }
@@ -145,13 +210,16 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
             val q2 = qx * qx + qy * qy
             if (q2 >= 1f) EMPTY else {
                 val q = sqrt(q2)
-                var hh = base + dome * sqrt(1f - q2)
+                var hh = base + dome * (1f - q2).pow(0.45f)
                 when (kind) {
                     BlobKind.SPIRAL -> {
                         val ang = atan2(qy, qx) * cw
                         val ph = q * turns - ang / (2f * PI.toFloat())
                         val g = fract(ph)
-                        hh -= 0.035f * groove(g, 0.13f) * smooth(0.12f, 0.3f, q) * (1f - smooth(0.9f, 1f, q))
+                        hh -= 0.04f * groove(g, 0.10f) * smooth(0.24f, 0.4f, q) * (1f - smooth(0.86f, 0.97f, q))
+                        hh -= 0.018f * exp(-((q - 0.88f) / 0.035f).let { it * it })
+                        if (q < 0.27f) hh += 0.045f * sqrt(1f - (q / 0.27f) * (q / 0.27f))
+                        hh -= 0.02f * exp(-((q - 0.28f) / 0.03f).let { it * it })
                     }
                     BlobKind.EYE -> {
                         hh -= 0.05f * exp(-((q - 0.62f) / 0.09f).let { it * it })
@@ -217,28 +285,65 @@ internal class RanmaCarving(val nx: Int, val ny: Int, val worldW: Float, val wor
             if (h[k] > EMPTY / 2) { cover[k] = 1f; hv[k] = h[k].coerceIn(0f, 1f) } else { hv[k] = 0f }
         }
         val coverS = boxBlur(cover, 1, 1)
-        val blur = boxBlur(boxBlur(hv, 7, 1), 7, 1)
+        val b2 = boxBlur(hv, 2, 2)
+        val b6 = boxBlur(hv, 6, 2)
+        val b18 = boxBlur(hv, 18, 2)
         val unit = 1f / pxPerUnit
+        // 刀の跡：小さな浅いえぐりを全面に（法線にだけ効く深さ）
+        val hn = hv.copyOf()
+        for (j in 0 until ny) for (i in 0 until nx) {
+            val k = j * nx + i
+            if (cover[k] < 0.5f || region[k].toInt() != 0) continue
+            val x = (i + 0.5f) * unit
+            val y = (j + 0.5f) * unit
+            hn[k] -= 0.0022f * knifeMark(x, y)
+        }
         val out = ByteArray(n * 4)
         val nor = ByteArray(n * 4)
         for (j in 0 until ny) for (i in 0 until nx) {
             val k = j * nx + i
-            val cav = ((blur[k] - hv[k]) * 6f).coerceIn(-1f, 1f) * 0.5f + 0.5f
-            out[k * 4] = (hv[k] * 255f + 0.5f).toInt().toByte()
+            val cav = ((b2[k] - hv[k]) * 9f + (b6[k] - hv[k]) * 5f).coerceIn(-1f, 1f) * 0.5f + 0.5f
+            val ao = ((b18[k] - hv[k]) * 3.5f).coerceIn(-1f, 1f) * 0.5f + 0.5f
+            // 高さは 16 ビット（R = 上位、B = 下位）。線形補間しても R + B/255 で正しく戻る
+            val h16 = (hv[k] * 65535f + 0.5f).toInt().coerceIn(0, 65535)
+            out[k * 4] = (h16 shr 8).toByte()
             out[k * 4 + 1] = (cav * 255f).toInt().toByte()
-            out[k * 4 + 2] = (region[k] * 127).toByte()
+            out[k * 4 + 2] = (h16 and 255).toByte()
             out[k * 4 + 3] = (coverS[k] * 255f + 0.5f).toInt().toByte()
             val il = max(i - 1, 0); val ir = min(i + 1, nx - 1)
             val jd = max(j - 1, 0); val ju = min(j + 1, ny - 1)
-            val dhx = (hv[j * nx + ir] - hv[j * nx + il]) * depthWorld / ((ir - il) * unit)
-            val dhy = (hv[ju * nx + i] - hv[jd * nx + i]) * depthWorld / ((ju - jd) * unit)
+            val dhx = (hn[j * nx + ir] - hn[j * nx + il]) * depthWorld / ((ir - il) * unit)
+            val dhy = (hn[ju * nx + i] - hn[jd * nx + i]) * depthWorld / ((ju - jd) * unit)
             val len = sqrt(dhx * dhx + dhy * dhy + 1f)
             nor[k * 4] = ((-dhx / len * 0.5f + 0.5f) * 255f).toInt().toByte()
             nor[k * 4 + 1] = ((-dhy / len * 0.5f + 0.5f) * 255f).toInt().toByte()
             nor[k * 4 + 2] = ((1f / len * 0.5f + 0.5f) * 255f).toInt().toByte()
-            nor[k * 4 + 3] = -1
+            nor[k * 4 + 3] = (ao * 255f).toInt().toByte()
         }
         return Textures(nx, ny, out, nor)
+    }
+
+    /** 刃物の跡：ずらした格子の最寄り点までの距離²（0..約0.6）。細長いえぐりにするため縦横比を変える */
+    private fun knifeMark(x: Float, y: Float): Float {
+        val cx = 1.25f
+        val cy = 0.55f
+        val px = x / cx
+        val py = y / cy
+        val gx = floor(px).toInt()
+        val gy = floor(py).toInt()
+        var best = 9f
+        for (dj in -1..1) for (di in -1..1) {
+            var hsh = (gx + di) * 374761393 + (gy + dj) * 668265263
+            hsh = (hsh xor (hsh ushr 13)) * 1274126177
+            hsh = hsh xor (hsh ushr 16)
+            val jx = (hsh and 1023) / 1023f
+            val jy = ((hsh ushr 10) and 1023) / 1023f
+            val ddx = px - (gx + di + jx)
+            val ddy = py - (gy + dj + jy)
+            val d2 = ddx * ddx + ddy * ddy
+            if (d2 < best) best = d2
+        }
+        return best
     }
 
     private fun boxBlur(src: FloatArray, r: Int, passes: Int): FloatArray {

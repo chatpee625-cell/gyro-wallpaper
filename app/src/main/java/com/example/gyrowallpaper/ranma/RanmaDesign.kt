@@ -4,7 +4,13 @@ import com.example.gyrowallpaper.ranma.RanmaCarving.BlobKind
 import com.example.gyrowallpaper.ranma.RanmaCarving.Node
 import com.example.gyrowallpaper.ranma.RanmaCarving.TubeKind
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -62,7 +68,8 @@ internal object RanmaDesign {
 
         // ---- 胴（首から尾へ）
         val spine = listOf(
-            floatArrayOf(0.585f, 0.775f, 4.9f, 0.64f),
+            floatArrayOf(0.53f, 0.805f, 4.2f, 0.36f),
+            floatArrayOf(0.60f, 0.77f, 4.9f, 0.50f),
             floatArrayOf(0.71f, 0.735f, 5.8f, 0.62f),
             floatArrayOf(0.80f, 0.655f, 6.6f, 0.60f),
             floatArrayOf(0.70f, 0.575f, 7.2f, 0.55f),
@@ -87,7 +94,7 @@ internal object RanmaDesign {
         leg(c, body, 0.52f, floatArrayOf(-9f, -3f), floatArrayOf(-2f, -8f), -2.0f, 0.62f, -1f)
         leg(c, body, 0.70f, floatArrayOf(4f, -9f), floatArrayOf(-5f, -5f), -2.6f, 0.62f, 1f)
 
-        c.tube(body, TubeKind.BODY, relief = 0.046f, spikes = true)
+        c.tube(body, TubeKind.BODY, relief = 0.062f, spikes = true)
 
         // 龍の手前にかかる雲（奥行きの重なり）
         clouds(c, X(0.30f), Y(0.36f), 0.85f, 0.80f, false)
@@ -101,7 +108,7 @@ internal object RanmaDesign {
         }
 
         // ---- 頭
-        head(c, X(0.50f), Y(0.815f), (165f * PI / 180f).toFloat(), 1.3f)
+        head(c, X(0.50f), Y(0.815f), (165f * PI / 180f).toFloat(), 1.42f)
 
         // ---- 宝珠
         pearl(c, X(0.17f), Y(0.875f), 5.2f)
@@ -173,7 +180,7 @@ internal object RanmaDesign {
         ), 2.6f * s, 0.4f, z - 0.02f, z - 0.06f, TubeKind.CLOUD_TAIL)
         for ((i, l) in lobes.withIndex()) {
             c.blob(cx + m * l[0] * s, cy + l[1] * s, l[2] * s, l[2] * s * 0.92f, 0f, z + 0.01f * i, 0.16f * l[2] / 6f + 0.06f,
-                BlobKind.SPIRAL, turns = 2.0f, cw = if ((i % 2 == 0) == mirror) 1f else -1f)
+                BlobKind.SPIRAL, turns = 1.4f, cw = if ((i % 2 == 0) == mirror) 1f else -1f)
         }
     }
 
@@ -274,52 +281,197 @@ internal object RanmaDesign {
         fun T(pts: List<FloatArray>, r0: Float, r1: Float, z0: Float, z1: Float, kind: TubeKind = TubeKind.PLAIN) =
             curve(c, pts.map { P(it[0], it[1]) }, r0 * s, r1 * s, z0, z1, kind)
         fun pt(x: Float, y: Float) = floatArrayOf(x, y)
-
-        // たてがみ（後ろへ流れる炎形）
-        val maneRoots = listOf(pt(-4f, 6f), pt(-6f, 4f), pt(-7f, 1.5f), pt(-7f, -1f), pt(-6f, -3.5f), pt(-4.5f, -5.5f), pt(-8f, 2.8f), pt(-8.5f, -0.2f))
-        for ((i, r) in maneRoots.withIndex()) {
-            val spread = (r[1] / 6f)
-            val len = 14f + (i % 3) * 3f
-            val pts = (0..4).map { k ->
-                val t = k / 4f
-                pt(r[0] - len * t, r[1] + spread * len * 0.55f * t + sin(t * 3.4f + i) * 2.2f)
+        /** 根元から房を描く：角度 a（度、ローカル）、長さ、太さ、うねり */
+        fun tuft(x: Float, y: Float, aDeg: Float, len: Float, r: Float, z: Float, bend: Float) {
+            val a = aDeg * PI.toFloat() / 180f
+            val pts = (0..5).map { k ->
+                val t = k / 5f
+                val off = sin(t * PI.toFloat() * 1.2f) * len * 0.20f * bend + t * t * len * 0.25f * bend
+                pt(x + cos(a) * len * t - sin(a) * off, y + sin(a) * len * t + cos(a) * off)
             }
-            T(pts, 2.2f, 0.15f, 0.70f - (i % 2) * 0.05f, 0.64f, TubeKind.STRAND)
+            T(pts, r, 0.10f, z, z - 0.05f, TubeKind.STRAND)
         }
-        // 角（枝分かれ）
-        T(listOf(pt(-2f, 5.5f), pt(-8f, 9.5f), pt(-15f, 10.5f), pt(-21f, 14f)), 1.9f, 0.5f, 0.84f, 0.80f)
-        T(listOf(pt(-11f, 10.2f), pt(-13f, 14.5f), pt(-12f, 17.5f)), 0.9f, 0.3f, 0.82f, 0.80f)
-        T(listOf(pt(-3f, 3.5f), pt(-10f, 6.5f), pt(-17f, 6f), pt(-23f, 8.5f)), 1.7f, 0.45f, 0.76f, 0.72f)
 
-        // 頭骨・鼻づら・下あご
-        B(-1.5f, 1f, 8.2f, 6.6f, 0f, 0.70f, 0.24f)
-        B(6.5f, 1.6f, 7.6f, 4.3f, 6f, 0.72f, 0.22f)
-        B(5.5f, -4.6f, 7.4f, 2.5f, -20f, 0.64f, 0.16f)
-        // 口の中と舌
-        B(7.5f, -1.8f, 5.5f, 1.7f, -8f, 0.52f, 0.04f)
-        T(listOf(pt(4f, -1.8f), pt(9f, -2.4f), pt(12.5f, -1.2f), pt(14f, 0.2f)), 0.9f, 0.3f, 0.62f, 0.66f)
-        // 牙・歯
+        // ---- たてがみ：後ろへ流れる細い房を重ねる（奥の段 → 手前の段）
+        for (i in 0 until 22) {
+            val row = i % 2
+            val v = (i / 21f) * 2f - 1f
+            val rx = -5.0f - row * 2.2f - (1f - v * v) * 1.5f
+            val ry = v * 6.8f + 0.5f
+            val len = 12f + (i * 7 % 5) * 1.8f
+            tuft(rx, ry, 182f + v * 30f, len, 1.15f - row * 0.15f, 0.60f + row * 0.05f, if (i % 3 == 0) -1f else 1f)
+        }
+        // ---- 角：鹿角のように後ろへ伸び、枝分かれ
+        T(listOf(pt(-1f, 6.5f), pt(-7f, 10.5f), pt(-14f, 11.5f), pt(-21f, 15.5f)), 1.7f, 0.45f, 0.86f, 0.80f)
+        T(listOf(pt(-10f, 11.2f), pt(-12.5f, 15f), pt(-11.5f, 18f)), 0.8f, 0.28f, 0.84f, 0.80f)
+        T(listOf(pt(-16f, 12.5f), pt(-19f, 11.5f), pt(-21.5f, 12.5f)), 0.6f, 0.22f, 0.82f, 0.80f)
+        T(listOf(pt(-2.5f, 4.5f), pt(-9f, 7.5f), pt(-16f, 7f), pt(-22f, 9.5f)), 1.5f, 0.40f, 0.78f, 0.72f)
+
+        // ---- 頬・あごの毛（櫛目の入った炎形の房）
         for (k in 0 until 5) {
-            val x = 5f + k * 1.8f
-            T(listOf(pt(x, -0.6f), pt(x + 0.3f, -2.0f)), 0.55f, 0.1f, 0.80f, 0.76f)
+            tuft(-3f + k * 1.0f, -4.8f - k * 0.3f, 200f + k * 10f, 7f + (k % 3) * 1.6f, 1.0f, 0.70f, if (k % 2 == 0) 1f else -1f)
         }
-        T(listOf(pt(12.3f, -0.3f), pt(12.6f, -3.2f)), 0.8f, 0.12f, 0.84f, 0.78f)
-        T(listOf(pt(9f, -6.2f), pt(9.6f, -3.6f)), 0.7f, 0.1f, 0.76f, 0.74f)
-        // 鼻と鼻孔の渦
-        B(13.6f, 2.6f, 2.9f, 2.6f, 0f, 0.82f, 0.16f, BlobKind.SPIRAL, 1.6f)
-        // 目と眉
-        B(2.8f, 4.0f, 2.7f, 2.1f, 10f, 0.84f, 0.16f, BlobKind.EYE)
-        T(listOf(pt(-1.5f, 5.2f), pt(1.5f, 7.4f), pt(5f, 7.0f), pt(7.5f, 5.2f)), 1.4f, 0.6f, 0.86f, 0.84f)
+
+        // ---- 頭の本体（頭骨・鼻づら・鼻・口・あご・目を 1 つの彫りとして作る）
+        val inv = 1f / s
+        val pad = 22f * s
+        c.stamp(hx - pad, hy - pad, hx + pad, hy + pad) { x, y ->
+            val dx = (x - hx) * inv
+            val dy = (y - hy) * inv
+            val lx = ca * dx + sa * dy
+            val ly = (-sa * dx + ca * dy) * flip
+            sculptHead(lx, ly)
+        }
+
+        // ---- 眉の上の炎毛（後ろ上へ）
+        for (k in 0 until 5) {
+            tuft(1.5f + k * 1.6f, 7.6f - k * 0.25f, 150f - k * 6f, 5.5f + k * 0.4f, 0.9f, 0.90f, -1f)
+        }
+        // ---- ひげ（鼻の脇から長く）
+        T(listOf(pt(14f, 5.5f), pt(12f, 10f), pt(6f, 14f), pt(-3f, 14.5f), pt(-10f, 18.5f), pt(-16f, 17f)), 0.7f, 0.16f, 0.95f, 0.86f)
+        T(listOf(pt(13f, 0.8f), pt(17f, -4f), pt(14f, -10f), pt(7f, -13.5f), pt(1f, -18f), pt(-1f, -24f)), 0.65f, 0.15f, 0.93f, 0.82f)
+        // ---- あごひげ
+        for (k in 0 until 6) {
+            val x0 = 2f + k * 1.6f
+            tuft(x0, -6.8f + k * 0.15f, 245f - k * 4f, 7f + (k % 3) * 1.5f, 1.0f, 0.74f, -1f)
+        }
+    }
+
+    /**
+     * 龍の頭の彫り（ローカル座標：x が鼻先方向、y が上）。高さ 0〜1、外は EMPTY。
+     * 大きな塊を滑らかにつなぎ、その上に皺・眉・目・歯を刻む。
+     */
+    private fun sculptHead(x: Float, y: Float): Float {
+        val no = -5f
+        fun fract(v: Float) = v - floor(v)
+        fun smooth(e0: Float, e1: Float, v: Float): Float {
+            val t = ((v - e0) / (e1 - e0)).coerceIn(0f, 1f)
+            return t * t * (3f - 2f * t)
+        }
+        fun groove(f: Float, w: Float): Float {
+            val g = min(f, 1f - f)
+            return exp(-(g / w) * (g / w))
+        }
+        fun ell(cx: Float, cy: Float, rx: Float, ry: Float, rotDeg: Float = 0f): Float {
+            val r = rotDeg * PI.toFloat() / 180f
+            val px = x - cx
+            val py = y - cy
+            val qx = (px * cos(r) + py * sin(r)) / rx
+            val qy = (-px * sin(r) + py * cos(r)) / ry
+            return qx * qx + qy * qy
+        }
+        fun dome(q2: Float, base: Float, d: Float) = if (q2 < 1f) base + d * sqrt(1f - q2) else no
+        /** 線分 a→b、太さ ra→rb のカプセル。戻り値は (正規化距離², t) */
+        fun cap(ax: Float, ay: Float, bx: Float, by: Float, ra: Float, rb: Float): FloatArray {
+            val vx = bx - ax
+            val vy = by - ay
+            val t = (((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)).coerceIn(0f, 1f)
+            val px = x - (ax + vx * t)
+            val py = y - (ay + vy * t)
+            val r = ra + (rb - ra) * t
+            return floatArrayOf((px * px + py * py) / (r * r), t)
+        }
+        fun smax(a: Float, b: Float, k: Float): Float {
+            val hh = (0.5f + 0.5f * (a - b) / k).coerceIn(0f, 1f)
+            return b + (a - b) * hh + k * hh * (1f - hh)
+        }
+
+        // 頭骨と鼻づら（滑らかにつなぐ）
+        var m = dome(ell(-1.5f, 2.2f, 7.2f, 6.3f), 0.58f, 0.30f)
+        val sn = cap(0.5f, 2.8f, 12.5f, 2.7f, 4.7f, 2.7f)
+        val snout = if (sn[0] < 1f) 0.62f + 0.28f * sqrt(1f - sn[0]) * (1f - 0.12f * sn[1]) else no
+        m = smax(m, snout, 0.06f)
+        // 頬のふくらみ
+        m = smax(m, dome(ell(-0.8f, -1.4f, 4.6f, 4.0f), 0.64f, 0.26f), 0.05f)
+        // 鼻（上を向いて盛り上がる）
+        val nose = dome(ell(13.9f, 4.4f, 3.0f, 3.0f, 20f), 0.74f, 0.24f)
+        m = smax(m, nose, 0.05f)
+        if (m < 0f) m = no
+
+        // 鼻筋の皺（横向きの段）
+        if (x > 5.5f && x < 12.5f && y > 3.2f) {
+            val f = fract(x / 1.35f + y * 0.12f)
+            m -= 0.022f * groove(f, 0.14f) * smooth(3.2f, 4.6f, y)
+        }
+        // 鼻孔の渦
+        run {
+            val px = x - 15.2f
+            val py = y - 3.6f
+            val q = sqrt(px * px + py * py) / 1.7f
+            if (q < 1f) {
+                val ph = q * 1.4f - atan2(py, px) / (2f * PI.toFloat())
+                m -= 0.05f * groove(fract(ph), 0.14f) * smooth(0.1f, 0.35f, q) + 0.04f * (1f - smooth(0f, 0.3f, q))
+            }
+        }
         // 頬の渦
-        B(-2.5f, -2.2f, 3.2f, 3f, 0f, 0.80f, 0.12f, BlobKind.SPIRAL, 1.8f)
-        // ひげ（長く後ろへ）
-        T(listOf(pt(13f, 3.5f), pt(10f, 9f), pt(4f, 13.5f), pt(-4f, 14.5f), pt(-11f, 18.5f), pt(-16f, 17f)), 0.75f, 0.18f, 0.92f, 0.86f)
-        T(listOf(pt(12f, -2.5f), pt(15f, -7f), pt(12f, -12f), pt(6f, -14.5f), pt(0f, -19f), pt(-2f, -24f)), 0.7f, 0.16f, 0.90f, 0.82f)
-        // あごひげ
-        for (k in 0 until 4) {
-            val x0 = 1f + k * 2.2f
-            T(listOf(pt(x0, -6f), pt(x0 - 2f, -10f - k), pt(x0 - 5.5f, -13.5f - k * 0.8f)), 1.3f, 0.12f, 0.70f, 0.64f, TubeKind.STRAND)
+        run {
+            val px = x + 1.8f
+            val py = y + 1.0f
+            val q = sqrt(px * px + py * py) / 3.0f
+            if (q < 1f && m > 0f) {
+                val ph = q * 2.0f + atan2(py, px) / (2f * PI.toFloat())
+                m -= 0.03f * groove(fract(ph), 0.12f) * smooth(0.15f, 0.35f, q) * (1f - smooth(0.85f, 1f, q))
+            }
         }
+
+        // 口：上あごの下を深くえぐる
+        val mouthQ = ell(8.8f, -2.4f, 7.2f, 2.5f, -6f)
+        if (mouthQ < 1f) {
+            val depth = 0.47f + 0.06f * smooth(0.3f, 1f, mouthQ)
+            if (m > depth || m < 0f) m = depth
+        }
+        // 上唇（口の縁の巻き）
+        val lip = cap(3.5f, -0.4f, 14.5f, 0.2f, 1.1f, 1.2f)
+        m = max(m, if (lip[0] < 1f) 0.80f + 0.07f * sqrt(1f - lip[0]) else no)
+        val lipTip = dome(ell(15.6f, 1.0f, 1.6f, 1.5f), 0.80f, 0.08f)
+        m = max(m, lipTip)
+        // 下あご
+        val jaw = cap(0.5f, -4.0f, 12.8f, -5.6f, 2.6f, 1.4f)
+        m = max(m, if (jaw[0] < 1f) 0.62f + 0.18f * sqrt(1f - jaw[0]) else no)
+        // 舌
+        val tg = cap(4.5f, -2.8f, 12.5f, -2.2f, 1.0f, 0.75f)
+        m = max(m, if (tg[0] < 1f) 0.60f + 0.06f * sqrt(1f - tg[0]) - 0.015f * groove(0.5f + sqrt(tg[0]) * 0.5f, 0.1f) else no)
+        val tg2 = cap(12.5f, -2.2f, 16.2f, -0.6f, 0.75f, 0.35f)
+        m = max(m, if (tg2[0] < 1f) 0.66f + 0.05f * sqrt(1f - tg2[0]) else no)
+        // 歯：上は下向き、下は上向き
+        for (k in 0 until 6) {
+            val tx = 5.2f + k * 1.4f
+            m = max(m, dome(ell(tx, -1.55f, 0.48f, 0.85f), 0.78f, 0.06f))
+            m = max(m, dome(ell(tx + 0.7f, -3.35f, 0.42f, 0.7f), 0.70f, 0.05f))
+        }
+        // 牙
+        m = max(m, dome(ell(13.3f, -2.0f, 0.75f, 2.0f, 8f), 0.84f, 0.08f))
+        m = max(m, dome(ell(11.0f, -3.4f, 0.65f, 1.7f, -10f), 0.76f, 0.07f))
+        m = max(m, dome(ell(4.2f, -2.1f, 0.6f, 1.5f, 5f), 0.74f, 0.06f))
+
+        // 目：眼窩をくぼませ、大きく飛び出した眼球
+        val ex = 3.9f
+        val ey = 4.9f
+        val ed = sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey) * 1.25f)
+        if (m > 0f) m -= 0.07f * exp(-((ed - 2.4f) / 0.8f).let { it * it })
+        if (ed < 2.05f) {
+            val q = ed / 2.05f
+            var e = 0.80f + 0.16f * sqrt(1f - q * q)
+            e -= 0.035f * exp(-((q - 0.62f) / 0.08f).let { it * it }) // 虹彩の縁
+            e -= 0.04f * (1f - smooth(0.12f, 0.24f, q)) // 瞳
+            m = max(m, e)
+        }
+        // まぶた（目の下の弧）
+        run {
+            val d = abs(ed - 2.35f)
+            if (d < 0.45f && y < ey + 0.6f) m = max(m, 0.86f - d * 0.12f)
+        }
+        // 眉：目の上に張り出す太い弧、細かい毛彫り
+        val br1 = cap(0.2f, 6.0f, 4.2f, 8.1f, 1.5f, 1.8f)
+        val br2 = cap(4.2f, 8.1f, 8.6f, 6.6f, 1.8f, 1.2f)
+        val bq = min(br1[0], br2[0])
+        if (bq < 1f) {
+            val along = if (br1[0] < br2[0]) br1[1] * 0.5f else 0.5f + br2[1] * 0.5f
+            var b = 0.88f + 0.08f * sqrt(1f - bq)
+            b -= 0.018f * groove(fract(along * 11f + sqrt(bq) * 0.9f), 0.16f)
+            m = max(m, b)
+        }
+        return if (m < 0.05f) RanmaCarving.EMPTY else m
     }
 
     /** 宝珠と炎 */
