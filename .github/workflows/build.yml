@@ -35,6 +35,36 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # ---- 木彫り写真 → 欄間壁紙のテクスチャ（色・深度・透かしマスク）を自動生成
+      # ここが失敗してもビルドは続け、リポジトリにコミット済みの assets を使う
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        continue-on-error: true
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ci/requirements-relief.txt
+
+      - name: Cache depth model
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/relief-depth
+          key: relief-depth-anything-v2-small-onnx
+
+      - name: Preprocess relief image
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet -r ci/requirements-relief.txt || python -m pip install --quiet numpy pillow scipy
+          python ci/preprocess_relief.py
+
+      - name: Upload relief textures
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: relief-textures
+          path: app/src/main/assets/relief_*
+
       # 任意: Secrets に自分の署名鍵を登録していればそれで署名する
       - name: Decode signing key (optional)
         env:

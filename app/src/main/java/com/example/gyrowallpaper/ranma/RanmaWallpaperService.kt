@@ -10,7 +10,7 @@ import android.view.SurfaceHolder
 import com.example.gyrowallpaper.TiltTracker
 
 /**
- * 欄間「昇り龍」ライブ壁紙（木彫りの透かし彫りを視差遮蔽マッピングで立体表示）。
+ * 欄間「昇り龍」ライブ壁紙。木彫りの写真と自動生成した深度マップを、視差遮蔽マッピングで立体表示する。
  * GLSurfaceView のスレッド管理を借りて、壁紙の Surface に描画する。
  */
 class RanmaWallpaperService : WallpaperService() {
@@ -20,11 +20,12 @@ class RanmaWallpaperService : WallpaperService() {
     inner class RanmaEngine : Engine(), Choreographer.FrameCallback {
 
         private val tilt = TiltTracker(getSystemService(SENSOR_SERVICE) as SensorManager).apply {
-            recenterSeconds = 5.0f
-            fullTilt = 0.30f
+            // 表示開始時の姿勢を (0, 0) とし、±25° で最大（sin 25° ≒ 0.42）。値はなめらかに補間する
+            recenterSeconds = 6.0f
+            fullTilt = 0.42f
             smoothingSeconds = 0.12f
         }
-        private val renderer = RanmaRenderer(tilt)
+        private val renderer = RanmaRenderer(assets, tilt)
         private var glView: WallpaperGLView? = null
         private var visible = false
         private var frameScheduled = false
