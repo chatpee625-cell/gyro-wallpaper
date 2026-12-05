@@ -23,6 +23,7 @@ Pixel 7 Pro 向けの、端末の傾きで3層（背景・中景・前景）の�
 | **Gyro Parallax** | 夜空・山・森の3レイヤー視差（Canvas 描画、PNG 差し替え可） |
 | **Gyro 錦鯉の池** | OpenGL ES の本物の 3D。画面を「水面の窓」に見立て、傾きで目の位置を動かすので鯉の横姿や蓮の花が立体的に見える |
 | **Gyro 欄間 昇り龍** | 木彫りの写真から深度を自動生成した透かし彫りの龍。傾けると額縁の奥で彫りがせり出し、陰影と奥の格子が動く |
+| **Pixel 7 Pro Teardown** | スマホ内部の分解図の写真から深度を自動生成。カバーガラスのすぐ裏に部品が沈んで並び、傾けると点光源がレンズ・銅のコイル・金属に流れる |
 
 どれも 1 つの APK に入っていて、ライブ壁紙の一覧に別々に表示されます。
 
@@ -47,7 +48,8 @@ Android に依存しない部分（`Mat4` / `PondMeshes` / `PondShaders` / `Pond
 木彫りの**写真 1 枚**から作ります。写真の差し替えはリポジトリ直下に画像を置いて push するだけです。
 
 1. **前処理（CI でビルド直前に自動実行）** `ci/preprocess_relief.py`
-   - リポジトリ直下の最新の画像（.jpg / .jpeg / .png、`git` の最終コミットが新しいもの）を使う
+   - リポジトリ直下の最新の画像（.jpg / .jpeg / .png、`git` の最終コミットが新しいもの）を使う。
+     名前に `teardown` / `pixel` / `skeleton` / `internal` / `phone` を含む画像は下の Teardown 用なので使わない
    - 黒背景（輝度 18 未満）の余白を自動で切り落とし、長辺 1600px にする → `relief_color.jpg`
    - 透かし穴を 0、彫刻を 255 にしたマスク（輪郭は 1〜2px の階調）→ `relief_mask.png`
    - 深度マップ → `relief_depth.png`。まず AI（Depth Anything V2 Small, ONNX）で推定し、
@@ -70,6 +72,35 @@ Android に依存しない部分（`Mat4` / `PondMeshes` / `PondShaders` / `Pond
 | `RanmaScene.kt` | 調整値：`MAX_EYE_SHIFT`（回り込み量）、`RELIEF_DEPTH`（彫りの深さ）、`GRADE`（色補正）、`RELIGHT`（光の動き）、額縁の幅 など |
 | `RanmaRenderer.kt` | assets の 3 枚をテクスチャにして描く |
 | `RanmaWallpaperService.kt` | 表示開始時の姿勢を基準に ±25° で最大。非表示中はセンサーも描画も止める |
+
+### Pixel 7 Pro Teardown の構成（`teardown/` パッケージ ＋ `ci/preprocess_teardown.py`）
+
+スマホ内部（スケルトン）の**写真 1 枚**から作ります。差し替えは、名前に `teardown`（または `pixel` / `skeleton` など）を
+含む画像をリポジトリ直下に置いて push するだけです（いまは `pixel7pro_teardown.jpg`）。
+
+1. **前処理（CI でビルド直前に自動実行）** `ci/preprocess_teardown.py`
+   - 白い余白を検出して本体の外形を求め、さらに外側ベゼル分（短辺の約 4%）を内側へ切り落とす。
+     角が丸いので、四隅に余白の明るい画素が残らなくなるまでインセットを広げる。長辺 1600px（Lanczos）→ `teardown_color.jpg`
+   - 深度マップ → `teardown_depth.png`（欄間と同じく R/G = 16 ビット深度、B = くぼみ）。
+     **穴のマスクは作らない**（黒いバッテリーや基板が穴にならないように）
+     - まず AI（Depth Anything V2 Small）、失敗したら「局所コントラスト＋エッジ密度＋多層ブラー」の擬似深度
+     - 形状コントラスト：銅色（コイル・フレックス）、金属の明るい縁（レンズ枠・ネジ・チップ）を手前へ、
+       細く暗い溝（シャーシの隙間）を奥へ
+     - 輝度をガイドにしたエッジ保存平滑化（Guided Filter）、元画像の細部は 5% だけ
+   - 手元で試すとき: `python ci/preprocess_teardown.py`（`TEARDOWN_NO_AI=1` で擬似深度だけ）
+2. **描画**
+   - カバーガラス（画面）のすぐ裏に部品が沈んだ POM（24 段＋線形補間＋二分探索）。部品はガラスより手前に出ない
+   - 深度から Sobel（2px 間隔）で法線。傾きに合わせて動く、ニュートラル〜やや寒色の白い点光源
+   - 銅・金色や明るい金属・ガラスには擬似メタリックの艶、黒い基板・バッテリーはマット。溝の深さに応じた AO
+   - ガラス面に傾きで斜めに流れるごく淡い映り込み（5〜8%）
+   - スリムなダークアルミの内枠（ヘアライン＋鋭い面取り）と、部品へ落ちる深い影。全体の明るさは約 87%
+
+| ファイル | 役割 |
+|---|---|
+| `TeardownShaders.kt` | 上の描画のすべて（POM・光・艶・ガラス・内枠） |
+| `TeardownScene.kt` | 調整値：`MAX_EYE_SHIFT`、`GLASS_GAP`（ガラスと部品のすき間）、`RELIEF_DEPTH`、`GRADE`（彩度・露出 など）、点光源、ガラスの映り込み |
+| `TeardownRenderer.kt` | assets の 2 枚をテクスチャにして描く |
+| `TeardownWallpaperService.kt` | 表示開始時の姿勢を基準に ±20° で頭打ち。非表示中はセンサーも描画も止める |
 
 ## 仕組み（Gyro Parallax）
 

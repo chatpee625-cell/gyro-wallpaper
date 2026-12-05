@@ -3,6 +3,7 @@
 木彫り写真 → 欄間ライブ壁紙用テクスチャの自動前処理。
 
 リポジトリ直下に置かれた最新の画像（.jpg / .jpeg / .png）を見つけ、
+（名前に teardown / pixel / skeleton / internal / phone を含むものはスマホ壁紙用なので除外）
 app/src/main/assets/ に次の 3 ファイルを書き出す。
 
   relief_color.jpg  黒余白を切り落とし、長辺 1600px にした色画像
@@ -35,6 +36,8 @@ BLACK_LUMA = 18.0
 MODEL_URL = "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx"
 MODEL_CACHE = Path(os.environ.get("RELIEF_MODEL_CACHE", Path.home() / ".cache" / "relief-depth")) / "depth_anything_v2_small.onnx"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
+# この語を名前に含む画像はスマホ分解図（ci/preprocess_teardown.py 用）。欄間の対象から外す
+TEARDOWN_KEYWORDS = ("teardown", "pixel", "skeleton", "internal", "phone")
 
 
 def log(msg: str) -> None:
@@ -57,8 +60,14 @@ def commit_time(path: Path) -> float:
     return path.stat().st_mtime
 
 
+def is_teardown_image(path: Path) -> bool:
+    name = path.name.lower()
+    return any(k in name for k in TEARDOWN_KEYWORDS)
+
+
 def find_source() -> Path | None:
-    cands = [p for p in ROOT.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+    cands = [p for p in ROOT.iterdir()
+             if p.is_file() and p.suffix.lower() in IMAGE_EXTS and not is_teardown_image(p)]
     if not cands:
         return None
     # 未コミット（作業中）の画像があれば最優先、なければ最後にコミットされたもの

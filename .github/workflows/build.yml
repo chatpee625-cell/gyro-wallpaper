@@ -58,12 +58,21 @@ jobs:
           python -m pip install --quiet -r ci/requirements-relief.txt || python -m pip install --quiet numpy pillow scipy
           python ci/preprocess_relief.py
 
+      # スマホ分解図（名前に teardown / pixel などを含む画像）→ Pixel 7 Pro Teardown 壁紙のテクスチャ
+      - name: Preprocess teardown image
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet -r ci/requirements-relief.txt || python -m pip install --quiet numpy pillow scipy
+          python ci/preprocess_teardown.py
+
       - name: Upload relief textures
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: relief-textures
-          path: app/src/main/assets/relief_*
+          path: |
+            app/src/main/assets/relief_*
+            app/src/main/assets/teardown_*
 
       # 任意: Secrets に自分の署名鍵を登録していればそれで署名する
       - name: Decode signing key (optional)

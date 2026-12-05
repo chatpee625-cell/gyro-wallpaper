@@ -51,5 +51,18 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/ranma_wallpaper" />
         </service>
+
+        <service
+            android:name=".teardown.TeardownWallpaperService"
+            android:exported="true"
+            android:label="@string/teardown_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/teardown_wallpaper" />
+        </service>
     </application>
 </manifest>
