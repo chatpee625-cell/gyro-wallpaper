@@ -77,6 +77,7 @@ uniform float uAmp;
 uniform float uBend;
 uniform float uFlapPhase;
 uniform float uIsFin;
+uniform float uKoiStretch;   // 体の向き（x）だけに伸ばす倍率。しなりは伸ばす前の形で計算するので動きは変わらない
 float lateral(float x) {
     float t = clamp((0.5 - x) / 1.02, 0.0, 1.0);
     return uAmp * pow(t, 1.7) * sin(uPhase - t * 3.6) + uBend * t * t;
@@ -87,6 +88,7 @@ vec3 bendPos(vec3 p, out float ang) {
     float l1 = lateral(p.x + 0.01);
     ang = atan(l1 - l0, 0.01);
     p.y += l0;
+    p.x *= uKoiStretch;
     return p;
 }
 """
@@ -106,10 +108,11 @@ void main() {
     float s = sin(ang);
     vec3 n = aNormal;
     n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
+    n.x /= uKoiStretch;   // 伸ばした分の法線の補正（逆転置）
     vec4 w = uModel * vec4(p, 1.0);
     vWorld = w.xyz;
     vNormal = (uModel * vec4(n, 0.0)).xyz;
-    vTangent = (uModel * vec4(c, s, 0.0, 0.0)).xyz;
+    vTangent = (uModel * vec4(c * uKoiStretch, s, 0.0, 0.0)).xyz;
     vUv = aUv;
     gl_Position = uViewProj * w;
 }

@@ -41,7 +41,7 @@ Android に依存しない部分（`Mat4` / `PondMeshes` / `PondShaders` / `Pond
 | `KoiPondWallpaperService.kt` | 壁紙の Surface に GL を載せる。傾けている間 60fps、静止中 30fps |
 
 調整しやすい値（`PondScene`）: `maxEyeShift`（傾けたときの回り込み量）、`eyeHeight`（遠近の強さ）、
-鯉の大きさ・速さ（`kois`）、葉と花の配置（`layout()`）。
+鯉の大きさ・速さ（`kois`）、体の長さの倍率（`koiStretch`、太さはそのまま）、葉と花の配置（`layout()`）。
 
 ### 欄間 昇り龍の構成（`ranma/` パッケージ ＋ `ci/preprocess_relief.py`）
 

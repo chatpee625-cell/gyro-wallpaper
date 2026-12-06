@@ -96,6 +96,9 @@ internal class PondScene(seed: Int = 7) {
     }
 
     // ---- 調整用 ----
+    /** 鯉の体の長さの倍率（太さはそのままで、頭から尾まで体の向きにだけ伸ばす） */
+    private val koiStretch = 1.2f
+
     private val eyeHeight = 110f
     private val maxEyeShift = 68f
     private val floorZ = -60f
@@ -108,8 +111,9 @@ internal class PondScene(seed: Int = 7) {
     }
 
     private fun updateKoi(k: Koi, dt: Float) {
-        val boundX = 50f - k.length * 0.35f
-        val boundY = halfH - k.length * 0.45f
+        val len = k.length * koiStretch
+        val boundX = 50f - len * 0.35f
+        val boundY = halfH - len * 0.45f
         var desired = (sin(time * k.w1 + k.p1) * 0.6f + sin(time * k.w2 + k.p2) * 0.4f) * 0.22f
         // 画面内にとどまる
         val nx = k.x / boundX
@@ -123,7 +127,7 @@ internal class PondScene(seed: Int = 7) {
             val dx = o.x - k.x
             val dy = o.y - k.y
             val d = hypot(dx, dy)
-            val minD = (k.length + o.length) * 0.55f
+            val minD = (k.length + o.length) * koiStretch * 0.55f
             if (d < minD && abs(o.z - k.z) < 9f) desired += wrap(atan2(-dy, -dx) - k.heading) * (1f - d / minD) * 0.6f
         }
         desired = desired.coerceIn(-0.45f, 0.45f)
@@ -178,6 +182,7 @@ internal class PondScene(seed: Int = 7) {
         f.globals["uTime"] = floatArrayOf(time % 1000f)
         f.globals["uAspect"] = floatArrayOf(aspect)
         f.globals["uTilt"] = floatArrayOf(tiltX, tiltY)
+        f.globals["uKoiStretch"] = floatArrayOf(koiStretch)
         waterColor.copyInto(f.clearColor)
 
         val main = f.mainCalls
